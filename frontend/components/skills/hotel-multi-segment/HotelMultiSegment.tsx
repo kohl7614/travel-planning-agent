@@ -1,6 +1,5 @@
 'use client';
 
-
 import { memo, useCallback, useMemo, useState } from 'react';
 import {
   HOTEL_MULTI_SEGMENT_SKILL,
@@ -21,7 +20,6 @@ export interface HotelMultiSegmentProps {
   initialSelections?: Record<string, string>;
 }
 
-
 function findHotel(segment: HotelSegment, selectedId?: string): HotelOption | undefined {
   if (!selectedId) return undefined;
   return segment.hotel_list.find((item) => item.hotel_id === selectedId);
@@ -40,7 +38,6 @@ function pickedName(segment: HotelSegment, selectedId?: string): string {
 function isEmptySegment(segment: HotelSegment): boolean {
   return segment.mode === 'hotel' ? segment.hotel_list.length === 0 : segment.brand_list.length === 0;
 }
-
 
 function SkillProgress({
   segments,
@@ -99,7 +96,6 @@ function SkillProgress({
   );
 }
 
-
 interface CardShellProps {
   selected: boolean;
   onPick: () => void;
@@ -134,7 +130,6 @@ function HotelCard({
 }) {
   return (
     <CardShell selected={selected} onPick={onPick}>
-      {}
       <div className="mb-2 flex items-start justify-between gap-2">
         <span className="font-serif text-base font-bold leading-snug text-text-serif">
           {hotel.hotelName}
@@ -146,13 +141,11 @@ function HotelCard({
         </span>
       </div>
 
-      {}
       <p className="mb-2 text-xs text-text-light">
         <i className="fa-solid fa-location-dot mr-1" />
         {hotel.address || '地址未返回'}
       </p>
 
-      {}
       <div className="flex items-end justify-between text-xs text-text-light">
         <span>
           每晚 <span className="font-semibold text-text-main">¥{hotel.pricePerNight}</span>
@@ -196,7 +189,6 @@ function BrandCard({
     </CardShell>
   );
 }
-
 
 function HotelMultiSegment({
   data,
@@ -269,7 +261,6 @@ function HotelMultiSegment({
 
   return (
     <section className="glass-card w-full rounded-lg bg-white/85 p-6">
-      {}
       <header className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h3 className="font-serif text-xl text-text-serif">
@@ -286,13 +277,10 @@ function HotelMultiSegment({
         </span>
       </header>
 
-      {}
       <SkillProgress segments={segments} activeIndex={isPreview ? segments.length : stepIndex} />
 
-      {}
       {!isPreview && (
         <div>
-          {}
           <div className="mb-3 rounded-md bg-primary/5 px-4 py-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span className="rounded-full bg-accent/10 px-3 py-0.5 text-xs font-semibold text-accent">
@@ -314,13 +302,11 @@ function HotelMultiSegment({
             </div>
           </div>
 
-          {}
           <h4 className="mb-3 font-serif text-base text-text-serif">
             第 {stepIndex + 1} 站 · {currentSegment.city} 的
             {currentSegment.mode === 'hotel' ? '酒店门店候选' : '酒店品牌候选'}
           </h4>
 
-          {}
           {currentSegment.mode === 'brand' && (
             <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-700">
               <i className="fa-solid fa-triangle-exclamation mr-1" />
@@ -357,7 +343,6 @@ function HotelMultiSegment({
         </div>
       )}
 
-      {}
       {isPreview && (
         <div className="flex flex-col gap-3">
           {segments.map((segment, index) => {
@@ -399,7 +384,6 @@ function HotelMultiSegment({
             );
           })}
 
-          {}
           {pickedTotal > 0 && (
             <div className="flex items-center justify-between rounded-md bg-primary/5 px-4 py-3 text-sm">
               <span className="text-text-serif">
@@ -414,7 +398,6 @@ function HotelMultiSegment({
         </div>
       )}
 
-      {}
       <footer className="mt-6 flex items-center justify-between gap-3 border-t border-black/5 pt-4">
         <button
           type="button"

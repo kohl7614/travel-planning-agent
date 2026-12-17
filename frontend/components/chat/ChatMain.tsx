@@ -37,13 +37,11 @@ function ChatMain() {
 
   return (
     <main className="glass-card relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg">
-      {}
       <i
         aria-hidden
         className="fa-solid fa-earth-asia pointer-events-none absolute left-1/2 top-1/2 z-0 -translate-x-1/2 -translate-y-1/2 text-[300px] text-primary opacity-[0.03]"
       />
 
-      {}
       <header className="z-[1] flex items-center justify-between border-b border-black/5 bg-white/90 px-8 py-5 narrow:px-[15px] narrow:py-[15px]">
         <div className="flex items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-xl text-accent shadow-icon">
@@ -54,20 +52,17 @@ function ChatMain() {
             <p className="mt-0.5 text-xs text-text-light">AI Travel Assistant</p>
           </div>
         </div>
-        {}
         <div className="flex items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent">
           <i className="fa-solid fa-location-dot" /> 准备出发
         </div>
       </header>
 
-      {}
       <div
         ref={(el) => {
           scrollContainerRef.current = el;
         }}
         className="thin-scroll z-[1] flex flex-1 flex-col gap-7 overflow-y-auto p-8 narrow:p-4"
       >
-        {}
         {!mounted || messages.length === 0 ? (
           <WelcomeScreen />
         ) : (
@@ -84,7 +79,6 @@ function ChatMain() {
         )}
       </div>
 
-      {}
       {statusText && (
         <div className="flex items-center gap-2 border-t border-black/5 px-6 py-2 text-[13px] text-text-light">
           <i className="fa-solid fa-circle-notch fa-spin text-primary" />
@@ -92,7 +86,6 @@ function ChatMain() {
         </div>
       )}
 
-      {}
       <ChatInput />
     </main>
   );

@@ -8,21 +8,17 @@ const MAP_LINES_SVG =
 function DecorBackground() {
   return (
     <>
-      {}
       <div
         aria-hidden
         className="pointer-events-none fixed left-0 top-0 z-0 h-full w-full bg-cover"
         style={{ backgroundImage: `url("${MAP_LINES_SVG}")` }}
       />
 
-      {}
       <div
         aria-hidden
         className="animate-fly-across fixed left-[-100px] top-[20%] z-0 opacity-80 will-change-transform"
       >
-        {}
         <div className="absolute right-5 top-3 h-[2px] w-[100px] bg-gradient-to-r from-transparent to-accent/30" />
-        {}
         <i className="fa-solid fa-plane rotate-15 text-2xl text-accent" />
       </div>
     </>

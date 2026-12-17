@@ -85,7 +85,6 @@ export default function CityPicker({
 
   return (
     <div ref={wrapRef} className="relative">
-      {}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -118,7 +117,6 @@ export default function CityPicker({
         <i className="fa-solid fa-angle-down ml-auto text-xs text-text-light" />
       </button>
 
-      {}
       {open && (
         <div className="absolute z-20 mt-1 w-full rounded-xl border border-black/10 bg-white shadow-soft">
           <div className="flex items-center gap-2 border-b border-black/5 px-3 py-2">

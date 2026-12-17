@@ -89,7 +89,6 @@ function PlanModal() {
         </span>
         {day.day}
       </h4>
-      {}
       <DayRouteMap label={day.day} spots={daySpots[day.id] ?? EMPTY_SPOTS} legs={day.route_polylines} />
       <div className="flex flex-col gap-3">
         {day.itinerary.map((item, i) => (
@@ -115,7 +114,6 @@ function PlanModal() {
         className="glass-card flex max-h-[85vh] w-[640px] max-w-[92vw] flex-col overflow-hidden rounded-lg bg-white/95"
         onClick={(e) => e.stopPropagation()}
       >
-        {}
         <header className="flex items-center justify-between border-b border-black/5 px-6 py-4">
           <h3 className="flex items-center gap-2 font-serif text-xl text-text-serif">
             <i className="fa-solid fa-route text-accent" />
@@ -131,7 +129,6 @@ function PlanModal() {
           </button>
         </header>
 
-        {}
         <div className="thin-scroll flex-1 overflow-y-auto p-6">
           {loading ? (
             <div className="flex flex-col items-center gap-3 py-16 text-text-light">

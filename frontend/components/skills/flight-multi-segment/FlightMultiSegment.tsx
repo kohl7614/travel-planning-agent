@@ -1,6 +1,5 @@
 'use client';
 
-
 import { memo, useCallback, useMemo, useState } from 'react';
 import {
   FLIGHT_MULTI_SEGMENT_SKILL,
@@ -22,7 +21,6 @@ export interface FlightMultiSegmentProps {
   initialSelections?: Record<string, string>;
 }
 
-
 function findFlight(segment: FlightSegment, optionId?: string): FlightOption | undefined {
   if (!optionId) return undefined;
   return segment.flight_list.find((item) => item.option_id === optionId);
@@ -31,7 +29,6 @@ function findFlight(segment: FlightSegment, optionId?: string): FlightOption | u
 function priceText(price: number): string {
   return price > 0 ? `¥${price}` : '价格待定';
 }
-
 
 function SkillProgress({
   segments,
@@ -92,7 +89,6 @@ function SkillProgress({
   );
 }
 
-
 interface FlightCardProps {
   flight: FlightOption;
   selected: boolean;
@@ -111,7 +107,6 @@ function FlightCard({ flight, selected, onPick }: FlightCardProps) {
           : 'border-black/10 bg-white/70 hover:border-primary/50 hover:bg-white'
       }`}
     >
-      {}
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="font-serif text-lg font-bold text-text-serif">
           {flight.flight_no}
@@ -120,7 +115,6 @@ function FlightCard({ flight, selected, onPick }: FlightCardProps) {
         <span className="text-xs font-semibold text-accent">{priceText(flight.price)}</span>
       </div>
 
-      {}
       <div className="flex items-center gap-3 text-sm text-text-main">
         <span className="shrink-0 text-right">
           <span className="block font-semibold">{flight.dep_time}</span>
@@ -142,7 +136,6 @@ function FlightCard({ flight, selected, onPick }: FlightCardProps) {
     </button>
   );
 }
-
 
 function FlightMultiSegment({
   data,
@@ -225,7 +218,6 @@ function FlightMultiSegment({
 
   return (
     <section className="glass-card w-full rounded-lg bg-white/85 p-6">
-      {}
       <header className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h3 className="font-serif text-xl text-text-serif">
@@ -242,13 +234,11 @@ function FlightMultiSegment({
         </span>
       </header>
 
-      {}
       <SkillProgress
         segments={segments}
         activeIndex={isPreview ? segments.length : stepIndex}
       />
 
-      {}
       {!isPreview && (
         <div>
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
@@ -279,7 +269,6 @@ function FlightMultiSegment({
         </div>
       )}
 
-      {}
       {isPreview && (
         <div className="flex flex-col gap-3">
           {segments.map((segment, index) => {
@@ -322,7 +311,6 @@ function FlightMultiSegment({
             );
           })}
 
-          {}
           <div className="flex items-center justify-between rounded-md bg-primary/5 px-4 py-3 text-sm">
             <span className="text-text-serif">合计票价（单人）</span>
             <span className="font-semibold text-accent">{priceText(pickedTotal)}</span>
@@ -330,7 +318,6 @@ function FlightMultiSegment({
         </div>
       )}
 
-      {}
       <footer className="mt-6 flex items-center justify-between gap-3 border-t border-black/5 pt-4">
         <button
           type="button"

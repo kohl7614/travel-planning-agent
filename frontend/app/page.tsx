@@ -28,10 +28,8 @@ function HomePage() {
 
   return (
     <>
-      {}
       <DecorBackground />
 
-      {}
       <div className="relative z-10 mx-auto flex h-screen max-w-[1600px] gap-6 p-6 narrow:flex-col narrow:gap-2.5 narrow:p-2.5">
         <Sidebar />
         <ChatMain />

@@ -7,7 +7,6 @@ import { sendMessageThunk } from '@/store/slices/chatSlice';
 import CityPicker from './CityPicker';
 import type { TripFormPayload } from '@/lib/types';
 
-
 const TRANSPORT_OPTIONS = [
   { value: '航班', icon: 'fa-plane' },
   { value: '高铁', icon: 'fa-train' },
@@ -169,7 +168,6 @@ function TripForm() {
         handleSubmit();
       }}
     >
-      {}
       <div className="mb-4 text-center">
         <div className="mb-1 text-[34px] text-primary">
           <i className="fa-solid fa-paper-plane" />
@@ -178,13 +176,11 @@ function TripForm() {
         <p className="mt-1 text-xs text-text-light">填写旅行需求，交通与酒店将为你并行查询</p>
       </div>
 
-      {}
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-text-serif">
             出发地 <i className="fa-solid fa-star-of-life text-[8px] text-red-400" />
           </span>
-          {}
           <CityPicker
             multiple={false}
             placeholder="点击选择城市"
@@ -198,7 +194,6 @@ function TripForm() {
             目的地
             <span className="ml-1 font-normal text-text-light">（可多选，留空由 AI 推荐）</span>
           </span>
-          {}
           <CityPicker
             multiple
             placeholder="点击选择城市，可多选"
@@ -261,7 +256,6 @@ function TripForm() {
         </label>
       </div>
 
-      {}
       <div className="mt-3">
         <span className="mb-1.5 block text-xs font-semibold text-text-serif">
           每人预算
@@ -285,7 +279,6 @@ function TripForm() {
         </div>
       </div>
 
-      {}
       <div className="mt-3">
         <span className="mb-1.5 block text-xs font-semibold text-text-serif">
           交通方式
@@ -309,7 +302,6 @@ function TripForm() {
         </div>
       </div>
 
-      {}
       <div className="mt-3">
         <span className="mb-1.5 block text-xs font-semibold text-text-serif">
           旅行偏好
@@ -333,7 +325,6 @@ function TripForm() {
         </div>
       </div>
 
-      {}
       <div className="mt-3">
         <span className="mb-1.5 block text-xs font-semibold text-text-serif">酒店偏好</span>
         <div className="flex flex-wrap gap-2">
@@ -354,7 +345,6 @@ function TripForm() {
         </div>
       </div>
 
-      {}
       <div className="mt-3">
         <span className="mb-1.5 block text-xs font-semibold text-text-serif">
           餐饮偏好
@@ -378,7 +368,6 @@ function TripForm() {
         </div>
       </div>
 
-      {}
       <label className="mt-4 flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 py-2">
         <input
           type="checkbox"
@@ -392,7 +381,6 @@ function TripForm() {
         </span>
       </label>
 
-      {}
       {error && <p className="mt-3 text-xs text-red-500">{error}</p>}
       <button
         type="submit"

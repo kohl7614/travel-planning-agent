@@ -65,12 +65,10 @@ function AuthOverlay() {
       }`}
     >
       <div className="glass-card relative w-[400px] overflow-hidden rounded-lg bg-white/95 p-10">
-        {}
         <div className="pointer-events-none absolute -right-5 -top-5 flex h-[100px] w-[100px] rotate-20 items-center justify-center rounded-full border-2 border-dashed border-accent font-display text-accent opacity-20">
           <span className="font-bold">VISA</span>
         </div>
 
-        {}
         <div className="mb-[30px] text-center">
           <div className="mb-2 font-serif text-4xl font-bold tracking-[4px] text-primary">
             <i className="fa-solid fa-compass mr-2 text-2xl text-accent" />
@@ -81,7 +79,6 @@ function AuthOverlay() {
           </p>
         </div>
 
-        {}
         <div className="mb-6 flex border-b border-[#ddd]">
           {(['login', 'register'] as const).map((key) => (
             <button
@@ -99,7 +96,6 @@ function AuthOverlay() {
           ))}
         </div>
 
-        {}
         <form onSubmit={handleSubmit}>
           <div className="mb-4">
             <input
@@ -112,7 +108,6 @@ function AuthOverlay() {
             />
           </div>
 
-          {}
           {tab === 'register' && (
             <div className="mb-4">
               <input
@@ -154,7 +149,6 @@ function AuthOverlay() {
           </button>
         </form>
 
-        {}
         <details className="mt-5 text-center text-xs">
           <summary className="cursor-pointer text-text-light">连接设置</summary>
           <input

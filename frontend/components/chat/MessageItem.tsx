@@ -103,7 +103,6 @@ function MessageItem({ message, isStreamingTarget }: MessageItemProps) {
         isUser ? 'flex-row-reverse self-end' : ''
       }`}
     >
-      {}
       <div
         className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-sm text-white ${
           isUser ? 'bg-accent' : 'bg-primary'
@@ -112,7 +111,6 @@ function MessageItem({ message, isStreamingTarget }: MessageItemProps) {
         <i className={`fa-solid ${isUser ? 'fa-user' : 'fa-robot'}`} />
       </div>
 
-      {}
       <div
         className={`relative rounded-xl px-6 py-4 text-[15px] leading-[1.8] shadow-bubble ${
           isUser
@@ -120,18 +118,14 @@ function MessageItem({ message, isStreamingTarget }: MessageItemProps) {
             : 'rounded-tl-[2px] border border-black/5 bg-white text-text-main before:absolute before:bottom-[15px] before:left-0 before:top-[15px] before:w-[3px] before:rounded-[0_2px_2px_0] before:bg-accent before:opacity-50 before:content-[""]'
         }`}
       >
-        {}
         <div ref={contentElRef}>
-          {}
           {isStreamingTarget ? null : (
             <span dangerouslySetInnerHTML={{ __html: escapeHtml(message.content) }} />
           )}
         </div>
 
-        {}
         {isStreamingTarget && message.waiting && <LoadingDots />}
 
-        {}
         {(message.planId || message.planPending) && (
           <button
             type="button"
@@ -155,7 +149,6 @@ function MessageItem({ message, isStreamingTarget }: MessageItemProps) {
           </button>
         )}
 
-        {}
         {message.skillUi && !isStreamingTarget && <SkillBlock frame={message.skillUi} />}
       </div>
     </div>

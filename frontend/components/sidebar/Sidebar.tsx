@@ -84,13 +84,11 @@ function Sidebar() {
 
   return (
     <aside className="glass-card flex w-[280px] shrink-0 flex-col rounded-lg narrow:h-auto narrow:w-full narrow:flex-row narrow:items-center narrow:p-2.5">
-      {}
       <div className="border-b border-dashed border-black/10 p-8 pb-5 narrow:flex-1 narrow:border-none narrow:p-0">
         <div className="flex items-center gap-2 font-serif text-2xl font-bold tracking-wider text-primary">
           <i className="fa-solid fa-mountain-sun" /> 知行
         </div>
 
-        {}
         <div className="mt-5 flex items-center gap-3 rounded-[8px] border border-[#e0e6e8] bg-[#f0f4f5] p-3 narrow:hidden">
           <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-accent bg-primary text-white">
             {avatarText}
@@ -102,7 +100,6 @@ function Sidebar() {
         </div>
       </div>
 
-      {}
       <button
         onClick={handleNewChat}
         className="mx-6 my-5 flex items-center justify-center gap-2.5 rounded-sm border border-primary bg-transparent p-3 font-semibold text-primary transition-all duration-300 hover:bg-primary hover:text-white narrow:m-0 narrow:w-10 narrow:shrink-0 narrow:border-none narrow:p-2"
@@ -112,13 +109,11 @@ function Sidebar() {
         <span className="narrow:hidden">规划新行程</span>
       </button>
 
-      {}
       <div className="flex min-h-0 flex-1 flex-col px-4 narrow:hidden">
         <div className="px-2 pb-2 text-[11px] uppercase tracking-wider text-text-light">
           Travel Logs
         </div>
         <div ref={listAreaRef} className="min-h-0 flex-1">
-          {}
           {!mounted || conversations.length === 0 ? (
             <div className="p-5 text-center text-xs text-text-light">
               暂无行程记录
@@ -137,7 +132,6 @@ function Sidebar() {
         </div>
       </div>
 
-      {}
       <button
         onClick={handleLogout}
         className="mx-5 mb-5 mt-auto flex cursor-pointer items-center gap-2 border-none bg-none p-2.5 text-[13px] text-text-light transition-colors hover:text-[#d63031] narrow:hidden"

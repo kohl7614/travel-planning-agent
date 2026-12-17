@@ -1,6 +1,5 @@
 'use client';
 
-
 import { useCallback, useState } from 'react';
 import { UI_SKILL_REGISTRY } from '@/components/skills/train-multi-segment/skillRegistry';
 import type {
@@ -172,7 +171,6 @@ export default function HotelMultiSegmentPreviewPage() {
             段数由后端 payload 决定（前端不写死）：N 段自动生成 N 步选择 + 1 步预览；
             同一 payload 内可混合门店 / 品牌两种模式
           </p>
-          {}
           <div className="mt-3 flex items-center justify-center gap-2">
             {MOCKS.map((mock, index) => (
               <button
@@ -195,14 +193,12 @@ export default function HotelMultiSegmentPreviewPage() {
           </div>
         </header>
 
-        {}
         <SkillComponent
           key={`${mockIndex}-${skillData.segments.length}`}
           data={skillData}
           onSubmit={handleSubmit}
         />
 
-        {}
         {submitted && (
           <section className="rounded-lg border border-primary/20 bg-white/70 p-4">
             <h2 className="mb-2 text-sm font-semibold text-text-serif">

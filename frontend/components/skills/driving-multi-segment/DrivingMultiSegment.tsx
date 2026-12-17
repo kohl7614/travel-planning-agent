@@ -1,6 +1,5 @@
 'use client';
 
-
 import { memo, useCallback, useMemo, useState } from 'react';
 import {
   DRIVING_MULTI_SEGMENT_SKILL,
@@ -20,7 +19,6 @@ export interface DrivingMultiSegmentProps {
   initialSelections?: Record<string, string>;
 }
 
-
 function distanceText(km: number): string {
   return km > 0 ? `${km} km` : '距离未知';
 }
@@ -35,7 +33,6 @@ function tollsText(tolls: number): string {
 
 const NOT_READY_REASON =
   '该段实时自驾路线暂时查询不到（城市未收录坐标或高德未返回结果），请返回上一步或稍后在对话中重新查询。';
-
 
 function SkillProgress({
   segments,
@@ -96,11 +93,9 @@ function SkillProgress({
   );
 }
 
-
 function RouteCard({ segment }: { segment: DrivingSegment }) {
   return (
     <div className="rounded-md border border-black/10 bg-white/70 p-4">
-      {}
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="font-serif text-lg font-bold text-text-serif">
           <i className="fa-solid fa-car mr-2 text-sm text-accent" />
@@ -111,7 +106,6 @@ function RouteCard({ segment }: { segment: DrivingSegment }) {
         </span>
       </div>
 
-      {}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-light">
         <span>
           <i className="fa-solid fa-money-bill-wave mr-1" />
@@ -128,7 +122,6 @@ function RouteCard({ segment }: { segment: DrivingSegment }) {
         </span>
       </div>
 
-      {}
       {segment.summary && (
         <p className="mt-2 border-t border-black/5 pt-2 text-xs text-text-main">
           <span className="text-text-light">途经：</span>
@@ -138,7 +131,6 @@ function RouteCard({ segment }: { segment: DrivingSegment }) {
     </div>
   );
 }
-
 
 function DrivingMultiSegment({
   data,
@@ -199,7 +191,6 @@ function DrivingMultiSegment({
 
   return (
     <section className="glass-card w-full rounded-lg bg-white/85 p-6">
-      {}
       <header className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h3 className="font-serif text-xl text-text-serif">
@@ -216,13 +207,11 @@ function DrivingMultiSegment({
         </span>
       </header>
 
-      {}
       <SkillProgress
         segments={segments}
         activeIndex={isPreview ? segments.length : stepIndex}
       />
 
-      {}
       {!isPreview && currentSegment && (
         <div>
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
@@ -246,7 +235,6 @@ function DrivingMultiSegment({
         </div>
       )}
 
-      {}
       {isPreview && (
         <div className="flex flex-col gap-3">
           {segments.map((segment, index) => (
@@ -285,7 +273,6 @@ function DrivingMultiSegment({
             </div>
           ))}
 
-          {}
           <div className="flex items-center justify-between rounded-md bg-primary/5 px-4 py-3 text-sm">
             <span className="text-text-serif">合计（里程 / 过路费）</span>
             <span className="font-semibold text-accent">
@@ -296,7 +283,6 @@ function DrivingMultiSegment({
         </div>
       )}
 
-      {}
       <footer className="mt-6 flex items-center justify-between gap-3 border-t border-black/5 pt-4">
         <button
           type="button"

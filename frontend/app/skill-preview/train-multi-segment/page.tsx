@@ -1,6 +1,5 @@
 'use client';
 
-
 import { useCallback, useMemo, useState } from 'react';
 import { UI_SKILL_REGISTRY } from '@/components/skills/train-multi-segment/skillRegistry';
 import type {
@@ -212,7 +211,6 @@ export default function TrainMultiSegmentPreviewPage() {
           <p className="mt-1 text-xs text-text-light">
             样例数据：石家庄 → 北京 → 上海 → 石家庄（段数由后端 payload 决定，前端不写死）
           </p>
-          {}
           <div className="mt-3 flex items-center justify-center gap-2">
             {[2, 3].map((count) => (
               <button
@@ -234,14 +232,12 @@ export default function TrainMultiSegmentPreviewPage() {
           </div>
         </header>
 
-        {}
         <SkillComponent
           key={skillData.segments.length}
           data={skillData}
           onSubmit={handleSubmit}
         />
 
-        {}
         {submitted && (
           <section className="rounded-lg border border-primary/20 bg-white/70 p-4">
             <h2 className="mb-2 text-sm font-semibold text-text-serif">

@@ -33,12 +33,10 @@ function ConversationItem({ conversation, active, onSelect }: ConversationItemPr
           'border-l-accent bg-white shadow-[0_2px_8px_rgba(0,0,0,0.05)]',
       )}
     >
-      {}
       <div className="mb-1 truncate text-sm font-medium text-text-main">
         <i className="fa-solid fa-map-pin mr-1 text-[10px] text-accent" />
         {conversation.title || '未知行程'}
       </div>
-      {}
       <div className="flex items-center gap-1 text-[11px] text-text-light">
         <i className="fa-regular fa-clock text-[10px]" />
         {formatTime(conversation.updated_at || conversation.created_at)}
