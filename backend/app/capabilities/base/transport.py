@@ -35,12 +35,12 @@ async def cached_payload(sig_cache, payload_cache, conversation_id: str, sig: st
     卡片上显示的是 A 的候选，提交时却拿 B 的候选去核对：要么一直报"不在候选里"，
     要么 option_id 碰巧一样，按 B 的价格记了账
     """
-    cached = sig_cache.get(conversation_id, sig, is_complete=is_complete)
+    cached = await sig_cache.get(conversation_id, sig, is_complete=is_complete)
     if cached is not None:
-        payload_cache.store(cached, conversation_id)
+        await payload_cache.store(cached, conversation_id)
         return cached
     payload = await build()
-    sig_cache.store(conversation_id, sig, payload, is_complete=is_complete)
+    await sig_cache.store(conversation_id, sig, payload, is_complete=is_complete)
     return payload
 
 

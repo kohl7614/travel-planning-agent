@@ -100,7 +100,7 @@ def build_lead_text(payload: Optional[DrivingMultiSegmentPayload]) -> str:
 
 
 # 同一个会话、同一批段，后面几轮直接用查过的结果，不再重复查高德
-_SIG_CACHE: SignatureCache[DrivingMultiSegmentPayload] = SignatureCache("driving")
+_SIG_CACHE: SignatureCache[DrivingMultiSegmentPayload] = SignatureCache("driving", model_cls=DrivingMultiSegmentPayload)
 
 
 def _any_ok(payload: DrivingMultiSegmentPayload) -> bool:
@@ -150,7 +150,7 @@ async def apply_driving_selection(
         conversation_id: str, payload: DrivingSubmitPayload
 ) -> DrivingSubmitResult:
     """前端提交卡片：记下每段路线，进入住宿步（只是确认，不做别的检查）"""
-    result = validate_driving_submission(payload, cache_key=conversation_id)
+    result = await validate_driving_submission(payload, cache_key=conversation_id)
     if not result.ok:
         return result
     agent, config, state = await get_agent_and_state(conversation_id)
@@ -158,7 +158,7 @@ async def apply_driving_selection(
     if done:
         return done
     legs = _legs_with_dates(state)
-    cached = get_cached_payload(conversation_id)
+    cached = await get_cached_payload(conversation_id)
     by_id = {seg.segment_id: seg for seg in (cached.segments if cached else [])}
     # 自驾只是确认，没有 option_id：查到路线的段照实记下，没查到的（卡片上是灰的）先占个位
     segs = [by_id.get(f"s{index + 1}") for index in range(len(legs))]

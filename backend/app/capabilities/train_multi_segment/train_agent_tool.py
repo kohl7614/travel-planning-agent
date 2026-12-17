@@ -35,13 +35,13 @@ _QUERY_TOOL: Optional[BaseTool] = None
 # 最近一次发给前端的候选：提交时就拿它来核对（前端显示的就是这一份）
 # 按 cache_key 分开存（交通步传会话 id），几个会话同时用也不会互相覆盖。
 # 以前是一个全局变量，几个人同时用时会互相覆盖，提交时核对到的是别人的候选
-_PAYLOAD_CACHE: PayloadCache[TrainMultiSegmentPayload] = PayloadCache("train")
+_PAYLOAD_CACHE: PayloadCache[TrainMultiSegmentPayload] = PayloadCache("train", model_cls=TrainMultiSegmentPayload)
 
 
 # 取缓存的卡片，提交核对用
-def get_cached_payload(cache_key: Optional[str] = None) -> Optional[TrainMultiSegmentPayload]:
+async def get_cached_payload(cache_key: Optional[str] = None) -> Optional[TrainMultiSegmentPayload]:
     """取这个会话最近一次发给前端的候选（提交时核对用），没有就返回 None"""
-    return _PAYLOAD_CACHE.get(cache_key)
+    return await _PAYLOAD_CACHE.get(cache_key)
 
 
 def train_score(minutes: int, price: float) -> float:
@@ -206,7 +206,7 @@ async def build_train_multi_segment_payload(
                          date=(leg.travel_date or "").strip(), train_list=[])
             for i, leg in enumerate(parsed, 1)
         ])
-        _PAYLOAD_CACHE.store(empty, cache_key)
+        await _PAYLOAD_CACHE.store(empty, cache_key)
         return empty
     # 全部段同时查：总共只等最慢的那一段
     segments = await asyncio.gather(*[
@@ -214,17 +214,17 @@ async def build_train_multi_segment_payload(
         for index, leg in enumerate(parsed, 1)
     ])
     payload = TrainMultiSegmentPayload(segments=list(segments))
-    _PAYLOAD_CACHE.store(payload, cache_key)
+    await _PAYLOAD_CACHE.store(payload, cache_key)
     return payload
 
 
 # ==================== 提交：只检查选的是不是候选里的（不检查时间） ====================
 
-def validate_train_submission(
+async def validate_train_submission(
     payload: TrainSubmitPayload, cache_key: Optional[str] = None
 ) -> TrainSubmitResult:
     """核对提交的 segment_id 在不在、option_id 是不是这一段的候选；不比较任何时间"""
-    cached = get_cached_payload(cache_key)
+    cached = await get_cached_payload(cache_key)
     if cached is None:
         return TrainSubmitResult(
             ok=False, code="NO_PAYLOAD",

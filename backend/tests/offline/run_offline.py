@@ -15,6 +15,7 @@ from datetime import date, timedelta
 from pathlib import Path
 warnings.filterwarnings("ignore")
 os.environ["LANGSMITH_TRACING"] = "false"
+os.environ.setdefault("CACHE_BACKEND", "memory")
 PROJ = os.environ.get("PROJ") or str(Path(__file__).resolve().parents[2])
 sys.path.insert(0, PROJ); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); os.chdir(PROJ)
 import logging; logging.disable(logging.CRITICAL)
@@ -460,7 +461,7 @@ async def submit_train():
     from app.capabilities.train_multi_segment.train_flow import apply_train_selection
     from app.capabilities.train_multi_segment.train_agent_tool import get_cached_payload
     from app.capabilities.train_multi_segment.train_skill_schema import TrainSubmitPayload
-    cached = get_cached_payload("t1")
+    cached = await get_cached_payload("t1")
     segs = [{"segment_id": s.segment_id, "option_id": s.train_list[0].option_id} for s in cached.segments]
     r = await apply_train_selection("t1", TrainSubmitPayload.model_validate({"segments": segs}))
     again = await apply_train_selection("t1", TrainSubmitPayload.model_validate({"segments": segs}))
@@ -470,7 +471,7 @@ async def submit_driving():
     from app.capabilities.driving_multi_segment.driving_flow import apply_driving_selection
     from app.capabilities.driving_multi_segment.driving_agent_tool import get_cached_payload
     from app.capabilities.driving_multi_segment.driving_skill_schema import DrivingSubmitPayload
-    cached = get_cached_payload("t6")
+    cached = await get_cached_payload("t6")
     segs = [{"segment_id": s.segment_id} for s in cached.segments]
     r = await apply_driving_selection("t6", DrivingSubmitPayload.model_validate({"segments": segs}))
     return r.model_dump()

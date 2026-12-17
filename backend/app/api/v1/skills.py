@@ -29,6 +29,8 @@ from app.services.chat_contract_service import (
     mark_skill_ui_submitted,
     run_chat_turn,
 )
+from app.config import settings
+from app.core.rate_limit import enforce_rate_limit
 from app.services.conversation_service import get_owned_conversation
 from app.capabilities.driving_multi_segment.driving_flow import apply_driving_selection
 from app.capabilities.driving_multi_segment.driving_skill_schema import (
@@ -142,6 +144,7 @@ async def submit_train_multi_segment(
     conv = await get_owned_conversation(db, req.conversation_id, user.id)
     if not conv:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="会话不存在")
+    await enforce_rate_limit(f"card:{user.id}", settings.card_submit_rate_limit_per_minute)
 
     async def event_generator():
         # 1. 检查提交的内容，记下选了什么，状态机往前走
@@ -183,6 +186,8 @@ async def submit_hotel_multi_segment(
     if not conv:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="会话不存在")
 
+    await enforce_rate_limit(f"card:{user.id}", settings.card_submit_rate_limit_per_minute)
+
     async def event_generator():
         async with conversation_lock(req.conversation_id):
             result = await apply_hotel_selection(req.conversation_id, req.payload)
@@ -223,6 +228,8 @@ async def submit_flight_multi_segment(
     if not conv:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="会话不存在")
 
+    await enforce_rate_limit(f"card:{user.id}", settings.card_submit_rate_limit_per_minute)
+
     async def event_generator():
         async with conversation_lock(req.conversation_id):
             result = await apply_flight_selection(req.conversation_id, req.payload)
@@ -261,6 +268,8 @@ async def submit_driving_multi_segment(
     conv = await get_owned_conversation(db, req.conversation_id, user.id)
     if not conv:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="会话不存在")
+
+    await enforce_rate_limit(f"card:{user.id}", settings.card_submit_rate_limit_per_minute)
 
     async def event_generator():
         async with conversation_lock(req.conversation_id):

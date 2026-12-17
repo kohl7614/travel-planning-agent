@@ -29,16 +29,16 @@ _QUERY_TOOL: Optional[BaseTool] = None
 
 # 最近一次发给前端的候选：提交时就拿它来核对（前端显示的就是这一份）
 # 按 cache_key 分开存（交通步传会话 id），几个会话同时用也不会互相覆盖
-_PAYLOAD_CACHE: PayloadCache[DrivingMultiSegmentPayload] = PayloadCache("driving")
+_PAYLOAD_CACHE: PayloadCache[DrivingMultiSegmentPayload] = PayloadCache("driving", model_cls=DrivingMultiSegmentPayload)
 
 # 查驾车路线的工具名（和 get_driving_tools 用的关键词一样）
 _DRIVING_QUERY_TOOL_NAME = "maps_direction_driving"
 
 
 # 取缓存的卡片，提交核对用
-def get_cached_payload(cache_key: Optional[str] = None) -> Optional[DrivingMultiSegmentPayload]:
+async def get_cached_payload(cache_key: Optional[str] = None) -> Optional[DrivingMultiSegmentPayload]:
     """取这个会话最近一次发给前端的候选（提交时核对用），没有就返回 None"""
-    return _PAYLOAD_CACHE.get(cache_key)
+    return await _PAYLOAD_CACHE.get(cache_key)
 
 
 async def _resolve_query_tool() -> Optional[BaseTool]:
@@ -124,24 +124,24 @@ async def build_driving_multi_segment_payload(
         empty = DrivingMultiSegmentPayload(segments=[
             _empty_segment(f"s{i}", leg) for i, leg in enumerate(parsed, 1)
         ])
-        _PAYLOAD_CACHE.store(empty, cache_key)
+        await _PAYLOAD_CACHE.store(empty, cache_key)
         return empty
     segments = await asyncio.gather(*[
         _query_one_leg(query_tool, f"s{index}", leg)
         for index, leg in enumerate(parsed, 1)
     ])
     payload = DrivingMultiSegmentPayload(segments=list(segments))
-    _PAYLOAD_CACHE.store(payload, cache_key)
+    await _PAYLOAD_CACHE.store(payload, cache_key)
     return payload
 
 
 # ==================== 提交：只检查段在不在、全不全（没有可选的策略和时间可检查） ====================
 
-def validate_driving_submission(
+async def validate_driving_submission(
     payload: DrivingSubmitPayload, cache_key: Optional[str] = None
 ) -> DrivingSubmitResult:
     """只是确认：核对 segment_id 在不在、每段都确认了没有；不检查时间和路线"""
-    cached = get_cached_payload(cache_key)
+    cached = await get_cached_payload(cache_key)
     if cached is None:
         return DrivingSubmitResult(
             ok=False, code="NO_PAYLOAD",

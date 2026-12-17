@@ -1,12 +1,13 @@
 """直查通道：用户单独问一趟车、一班飞机（"明天福州到深圳的高铁"）时，不进状态机，代码直接查 12306 或航班，拼成表格
 
-缺出发地、目的地时最多追问两轮（问到的信息先存在 _PENDING_QUERY 里）
+缺出发地、目的地时最多追问两轮（问到的信息存在 pending_store 里）
 """
 import asyncio
 import re
 from datetime import date
 from app.core.events import make_event, ROLE_ASSISTANT
 from app.core.intent import detect_intent
+from app.core.pending_store import pending_store
 from app.utils.logger import app_logger
 from app.tools.mcp_parsers import _SEAT_ORDER as _TICKET_SEAT_ORDER
 from app.core.intent import DAY_OFFSET as _DAY_OFFSET
@@ -148,15 +149,7 @@ async def _flight_table(frm: str, to: str, day: str) -> str:
     return _render_flight_table(rows) if rows else ""
 
 
-# 直查时缺出发地、目的地或日期：先记下已经问到的，最多再追问 _PENDING_TTL 轮，过了就不管了
-_PENDING_QUERY: dict[str, dict] = {}
-
-
 _PENDING_TTL = 2
-
-
-# 这条记录只有同一个会话下次发消息时才会清掉，用户问一半就走的会一直留在内存里，所以给个总数上限
-_PENDING_MAX = 1000
 
 
 def _cities_in(text: str) -> list[str]:
@@ -258,11 +251,11 @@ async def try_direct_ticket_query(content: str, stream=None,
     3. 认得出出发地和目的地；4. 对应的工具已经加载了。有一条不满足就返回 None，交给原来的流程
     """
     intent = detect_intent(content)
-    slot = _PENDING_QUERY.get(conversation_id or "")
+    slot = await pending_store.get(conversation_id or "")
 
     # 还在等用户补充信息，但用户这句话说的是规划行程的事，就不查了，清掉
     if slot and intent.planning_noise:
-        _PENDING_QUERY.pop(conversation_id or "", None)
+        await pending_store.pop(conversation_id or "")
         slot = None
 
     if not slot and not intent.looks_like_query:
@@ -276,13 +269,10 @@ async def try_direct_ticket_query(content: str, stream=None,
     if not (slot.get("frm") and slot.get("to")):
         slot["turns"] = slot.get("turns", 0) + 1
         if conversation_id and slot["turns"] <= _PENDING_TTL:
-            # 满了，而且是新会话
-            if conversation_id not in _PENDING_QUERY and len(_PENDING_QUERY) >= _PENDING_MAX:
-                _PENDING_QUERY.pop(next(iter(_PENDING_QUERY)))
-            _PENDING_QUERY[conversation_id] = slot
+            await pending_store.set(conversation_id, slot)
             app_logger.info(f"[direct] 槽位待补（第 {slot['turns']} 轮）：{slot}")
         else:
-            _PENDING_QUERY.pop(conversation_id or "", None)
+            await pending_store.pop(conversation_id or "")
             return None
         text = _missing_slot_text(slot)
         if stream is not None:
@@ -290,7 +280,7 @@ async def try_direct_ticket_query(content: str, stream=None,
         return text
 
     # 需要的信息都齐了，清掉这条待查记录
-    _PENDING_QUERY.pop(conversation_id or "", None)
+    await pending_store.pop(conversation_id or "")
     frm, to, day = slot["frm"], slot["to"], slot.get("date") or _parse_query_date(content)
 
     def _emit(text: str) -> str:

@@ -123,7 +123,7 @@ def hotel_card_mode(state: dict) -> bool:
 
 
 # 同一个会话、同一批住宿，后面几轮直接用查过的结果，不再重复查
-_SIG_CACHE: SignatureCache[HotelMultiSegmentPayload] = SignatureCache("hotel")
+_SIG_CACHE: SignatureCache[HotelMultiSegmentPayload] = SignatureCache("hotel", model_cls=HotelMultiSegmentPayload)
 
 
 def _any_has_candidates(payload: HotelMultiSegmentPayload) -> bool:
@@ -258,7 +258,7 @@ async def apply_hotel_selection(
     conversation_id: str, payload: HotelMultiSegmentSubmitPayload
 ) -> HotelMultiSegmentSubmitResult:
     """前端提交卡片：检查提交的内容，记下每座城选了哪家，进入行程生成（不检查日期）"""
-    result = validate_hotel_multi_submission(payload, cache_key=conversation_id)
+    result = await validate_hotel_multi_submission(payload, cache_key=conversation_id)
     if not result.ok:
         return result
     agent, config, state = await get_agent_and_state(conversation_id)

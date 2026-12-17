@@ -3,10 +3,10 @@
 所有要发给前端的东西都变成事件，推进同一个事件流里，接口层再把它们写成 SSE 发出去
 """
 import asyncio
-import weakref
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.session_lock import conversation_lock
 from app.core.events import (
     make_event, ROLE_SKILLS, ROLE_DONE, ROLE_ERROR, ROLE_ITINERARY,
     ROLE_ASSISTANT,
@@ -117,23 +117,16 @@ async def mark_skill_ui_submitted(
 # 正在后台跑的对话任务。事件循环只弱引用任务，自己不留一份的话，任务可能跑到一半就被回收了
 _TURN_TASKS: set[asyncio.Task] = set()
 
-# 同一个会话同一时间只跑一轮，后来的排队。不排队的话，连点两次发送、或者卡片被双击提交，
-# 两轮会同时改同一个会话的状态，后写的把先写的盖掉。锁放在弱引用字典里，没人用了自动回收
-_CONV_LOCKS: "weakref.WeakValueDictionary[str, asyncio.Lock]" = weakref.WeakValueDictionary()
-
-
-def conversation_lock(conversation_id: str) -> asyncio.Lock:
-    """取这个会话的锁，没有就新建一把（卡片提交接口改状态前也要拿这把锁）"""
-    lock = _CONV_LOCKS.get(conversation_id)
-    if lock is None:
-        lock = _CONV_LOCKS[conversation_id] = asyncio.Lock()
-    return lock
-
-
-async def _run_in_order(conversation_id: str, start) -> None:
+async def _run_in_order(conversation_id: str, start, stream: EventStream) -> None:
     """拿到锁再跑。start 是一个返回协程的函数：拿到锁才创建协程，排队时被取消也不会留下一个没跑的协程"""
-    async with conversation_lock(conversation_id):
-        await start()
+    try:
+        async with conversation_lock(conversation_id):
+            await start()
+    except Exception as exc:
+        app_logger.exception("对话任务在拿到锁或启动前失败")
+        stream.push(make_event(ROLE_ERROR, str(exc)))
+        stream.push(make_event(ROLE_DONE, "finish", code=500))
+        stream.close()
 
 
 async def run_chat_turn(
@@ -155,7 +148,7 @@ async def run_chat_turn(
         db, user_id, conversation_id, content, stream,
         force_planning=force_planning, persist_user=persist_user,
         resume_stage=resume_stage, form=form,
-    )))
+    ), stream))
     _TURN_TASKS.add(task)
     task.add_done_callback(_TURN_TASKS.discard)
     return stream
@@ -195,13 +188,22 @@ async def _produce(
         hist_rows = (await db.execute(hist_q)).all()
         history = [f"{r.role}: {r.content}" for r in reversed(hist_rows)]
 
-        # 4. 判断这一轮要不要规划：提交了规划表单、或者是卡片续跑的那一轮，直接算规划，其余交给路由。
-        #    "全程交给 AI"带了表单就看表单上的勾选，没带才从文字里找
+        # 4. 直查优先：明显的单趟车/航班问题不必先花一次 LLM 路由；表单和卡片续跑不走直查
         _auto_quick_hit = bool(form.get("auto_confirm")) if form else _hit_auto_confirm(content)
-        if _auto_quick_hit:
+        _direct_text = None if (force_planning or form) else await try_direct_ticket_query(
+            content, stream, conversation_id
+        )
+        if _direct_text is None and _auto_quick_hit:
             stream.push(make_event(ROLE_ASSISTANT, "✈️ 正在为您规划行程，请稍候…\n"))
 
-        if force_planning:
+        # 5. 直查已经给出结果就不再调用意图路由；提交表单/卡片续跑也直接跳过
+        if _direct_text is not None:
+            router = RouterResult(
+                is_itinerary_planning=False,
+                inference_log="[直查] 识别为单趟车次/航班查询，跳过规划路由",
+                skills=[],
+            )
+        elif force_planning:
             router = RouterResult(
                 is_itinerary_planning=True,
                 inference_log="[卡片提交] 车次已选定，续跑住宿步",
@@ -211,9 +213,6 @@ async def _produce(
             router = _router_from_form(form)
         else:
             router = await chat_route(content, history=history)
-
-        # 5. 像是单独问一趟车的，先走直查（优先于意图判断的结果）。提交的是规划表单就不用看了
-        _direct_text = None if (force_planning or form) else await try_direct_ticket_query(content, stream, conversation_id)
 
         # 6. 要做规划的话，先回一句"正在规划"，让用户知道在跑；skills 帧紧跟着推
         if _direct_text is None and router.is_itinerary_planning and not _auto_quick_hit:

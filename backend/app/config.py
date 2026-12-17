@@ -19,12 +19,17 @@ class Settings(BaseSettings):
     app_host: str = Field(default="0.0.0.0", alias="APP_HOST")
     app_port: int = Field(default=8000, alias="APP_PORT")
     debug: bool = Field(default=False, alias="DEBUG")
+    cors_origins: str = Field(
+        default="http://localhost:3000,http://127.0.0.1:3000",
+        alias="CORS_ORIGINS",
+    )
 
     # ============== JWT ==============
     jwt_secret_key: str = Field(
         default="travel-jwt-secret-change-in-prod",
         alias="JWT_SECRET_KEY"
     )
+    metrics_token: str = Field(default="", alias="METRICS_TOKEN")
 
     # ============== LLM ==============
     dashscope_api_key: str = Field(alias="DASHSCOPE_API_KEY")
@@ -56,6 +61,12 @@ class Settings(BaseSettings):
     redis_port: int = Field(default=6379, alias="REDIS_PORT")
     redis_db: int = Field(default=0, alias="REDIS_DB")
     redis_password: str = Field(default="", alias="REDIS_PASSWORD")
+    cache_backend: str = Field(default="redis", alias="CACHE_BACKEND")
+    conversation_lock_ttl_seconds: int = Field(default=1800, alias="CONVERSATION_LOCK_TTL_SECONDS")
+    rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
+    message_rate_limit_per_minute: int = Field(default=30, alias="MESSAGE_RATE_LIMIT_PER_MINUTE")
+    card_submit_rate_limit_per_minute: int = Field(default=60, alias="CARD_SUBMIT_RATE_LIMIT_PER_MINUTE")
+    auth_rate_limit_per_minute: int = Field(default=20, alias="AUTH_RATE_LIMIT_PER_MINUTE")
 
     # ============== 外部服务 ==============
     amap_api_key: str = Field(default="", alias="AMAP_API_KEY")
@@ -108,6 +119,14 @@ class Settings(BaseSettings):
                 f"@{self.redis_host}:{self.redis_port}/{self.redis_db}"
             )
         return f"redis://{self.redis_host}:{self.redis_port}/{self.redis_db}"
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() in {"production", "prod"}
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
 
 @lru_cache

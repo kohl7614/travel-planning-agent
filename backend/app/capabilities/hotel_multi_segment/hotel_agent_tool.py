@@ -36,13 +36,13 @@ from app.utils.logger import app_logger
 
 # 最近一次发给前端的候选：提交时就拿它来核对（前端显示的就是这一份）
 # 按 cache_key 分开存（一般传会话 id），几个会话同时用也不会互相覆盖
-_PAYLOAD_CACHE: PayloadCache[HotelMultiSegmentPayload] = PayloadCache("hotel")
+_PAYLOAD_CACHE: PayloadCache[HotelMultiSegmentPayload] = PayloadCache("hotel", model_cls=HotelMultiSegmentPayload)
 
 
 # 取缓存的卡片，提交核对用
-def get_cached_payload(cache_key: Optional[str] = None) -> Optional[HotelMultiSegmentPayload]:
+async def get_cached_payload(cache_key: Optional[str] = None) -> Optional[HotelMultiSegmentPayload]:
     """取这个会话最近一次发给前端的候选（提交时核对用），没有就返回 None"""
-    return _PAYLOAD_CACHE.get(cache_key)
+    return await _PAYLOAD_CACHE.get(cache_key)
 
 
 # 价格低于这个数就当不真实：接口偶尔会返回"14元/晚"这种价格
@@ -146,7 +146,7 @@ async def build_hotel_multi_segment_payload(
         for index, segment in enumerate(parsed, 1)
     ])
     payload = HotelMultiSegmentPayload(segments=list(items))
-    _PAYLOAD_CACHE.store(payload, cache_key)
+    await _PAYLOAD_CACHE.store(payload, cache_key)
     app_logger.info(
         f"🏨 hotel_multi_segment 出参：{len(payload.segments)} 段 / "
         f"模式 {'、'.join(f'{s.segment_id}={s.mode}' for s in payload.segments)}"
@@ -182,11 +182,11 @@ def _selection_price(segment: HotelMultiSegmentItem, item: HotelSubmitSelection)
     return float(picked.pricePerNight) if picked else 0.0
 
 
-def validate_hotel_multi_submission(
+async def validate_hotel_multi_submission(
     payload: HotelMultiSegmentSubmitPayload, cache_key: Optional[str] = None
 ) -> HotelMultiSegmentSubmitResult:
     """核对提交：段在不在、模式和发出去的一不一样、编号是不是这一段的候选、每段都选了没有"""
-    cached = get_cached_payload(cache_key)
+    cached = await get_cached_payload(cache_key)
     if cached is None:
         return HotelMultiSegmentSubmitResult(
             ok=False, code="NO_PAYLOAD",

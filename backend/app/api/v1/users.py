@@ -1,7 +1,7 @@
 """
 用户管理 API
 """
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.models.base import get_db
@@ -9,6 +9,8 @@ from app.models.user import User
 from app.schemas.user import UserRegister, UserLogin, UserResponse, TokenResponse
 from app.utils.security import hash_password, verify_password, create_access_token
 from app.api.dependencies import get_current_user
+from app.config import settings
+from app.core.rate_limit import enforce_rate_limit
 
 router = APIRouter(prefix="/users", tags=["用户管理"])
 
@@ -16,9 +18,12 @@ router = APIRouter(prefix="/users", tags=["用户管理"])
 @router.post("/register", response_model=TokenResponse)
 async def register(
         user_data: UserRegister,
+        request: Request,
         db: AsyncSession = Depends(get_db)
 ):
     """用户注册"""
+    client_ip = request.client.host if request.client else "unknown"
+    await enforce_rate_limit(f"auth:register:{client_ip}", settings.auth_rate_limit_per_minute)
 
     # 检查用户名是否存在
     result = await db.execute(select(User).where(User.username == user_data.username))
@@ -59,9 +64,12 @@ async def register(
 @router.post("/login", response_model=TokenResponse)
 async def login(
         credentials: UserLogin,
+        request: Request,
         db: AsyncSession = Depends(get_db)
 ):
     """用户登录"""
+    client_ip = request.client.host if request.client else "unknown"
+    await enforce_rate_limit(f"auth:login:{client_ip}", settings.auth_rate_limit_per_minute)
 
     # 查询用户
     result = await db.execute(select(User).where(User.username == credentials.username))

@@ -13,7 +13,7 @@
 - **流式交互**：SSE 推送 token、阶段状态、卡片、行程清单和错误；非规划类对话边生成边发送，规划类回复在完整生成并校验后分段发送。
 - **行程与预算**：逐日行程结构硬校验、缺项补齐、路线检查、预算明细；支持在线质检告警与行程清单落库（质检只记录日志/告警，不拦截回复）。
 - **长期记忆**：用户旅行风格、饮食禁忌、住宿和餐饮偏好等写入 LangGraph Store，跨会话复用。
-- **工程化能力**：JWT 鉴权、统一响应/异常、结构化日志、Prometheus 指标、会话级串行锁、离线回放测试、路由评测与行程质量评测。
+- **工程化能力**：JWT 鉴权、统一响应/异常、结构化日志、Prometheus 指标、Redis 分布式会话锁、离线回放测试、路由评测与行程质量评测；登录/注册、发消息和卡片提交有固定窗口限流；GitHub Actions 运行离线测试、前端构建和 Docker 镜像构建。
 
 ## 技术栈
 
@@ -29,10 +29,11 @@ Next.js Web Client
    ▼
 FastAPI (api/v1)
    │
-   ├─ 规则路由 detect_intent
+   ├─ 规则层 detect_intent
+   ├─ 直查通道（车次/航班，命中则跳过 LLM 路由）
    ├─ LLM 路由 chat_route (structured output)
    │
-   ├─ 直查通道 try_direct_ticket_query / 天气查询
+   ├─ 天气直查在闲聊通道
    ├─ 快速通道且表单自动确认 → express_planning
    ├─ 其余 → LangGraph 状态机
    │        └─ TravelState
@@ -47,7 +48,7 @@ FastAPI (api/v1)
              │
              ▼
    PostgreSQL（业务表 + Checkpointer + Store）
-   Redis（城市清单缓存）
+   Redis（城市缓存 + 会话锁 + 直查状态 + 卡片/签名缓存）
    MCP 工具（12306、航班、高德、酒店、天气、联网搜索）
 ```
 
@@ -84,14 +85,15 @@ flowchart LR
 
 ### 2. 路由与两条快速通道
 
-- 顶层路由 `chat_route` 用结构化输出判断是否规划、选择技能；表单或卡片续跑直接跳过这一步。
-- 规则层 `detect_intent` 补充确定性表达：确认语、直查车票/天气、回退/规划噪音、自动确认等。
+- 明显的单趟车次/航班查询先由规则和 `try_direct_ticket_query` 直查，命中就不调用 LLM 路由；表单或卡片续跑也直接跳过路由。
+- 其余消息用 `chat_route` 的结构化输出判断是否规划并选择技能。
+- 规则层 `detect_intent` 补充确定性表达：确认语、天气问法、回退/规划噪音、自动确认等；天气查询在路由为闲聊后由代码直查。
 - 直查通道用于单车次、单航班或天气问题，不进入状态机。
 - 快速通道用于用户在表单中勾选“全程自动确认”的场景，一次请求完成数据查询、候选挑选、行程生成和预算汇总。
 
 ### 3. SSE 事件流与会话串行
 
-`app/core/event_stream.py` 定义事件协议；`app/services/chat_contract_service.py` 负责一轮对话的总调度（路由、直查/快速通道/状态机、清单、落库）；`app/services/chat_stream_executor.py` 负责执行状态机/闲聊分支及后处理。同一会话使用进程内 `asyncio.Lock` 串行处理；多进程部署时需要换成 Redis/数据库分布式锁。流式帧会携带角色、内容、卡片、行程清单、错误和完成状态。
+`app/core/event_stream.py` 定义事件协议；`app/services/chat_contract_service.py` 负责一轮对话的总调度（路由、直查/快速通道/状态机、清单、落库）；`app/services/chat_stream_executor.py` 负责执行状态机/闲聊分支及后处理。同一会话使用 Redis 分布式锁串行处理；Redis 不可用时自动降级为进程内 `asyncio.Lock`。流式帧会携带角色、内容、卡片、行程清单、错误和完成状态。
 
 ### 4. 卡片交互
 
@@ -130,13 +132,17 @@ zhixing-travel-assistant/
 │   ├── scripts/init_db.py    # 建表脚本
 │   ├── init.sql              # 业务表 SQL（可选）
 │   ├── pyproject.toml
+│   ├── Dockerfile
 │   └── uv.lock
 ├── frontend/
 │   ├── app/                  # Next.js App Router 页面
 │   ├── components/           # 会话、卡片、地图、侧边栏与通用组件
 │   ├── lib/                  # API 客户端、类型与持久化
-│   └── store/                # Redux Store 与切片
-└── docker-compose.yml        # PostgreSQL + Redis 本地依赖
+│   ├── store/                # Redux Store 与切片
+│   └── Dockerfile            # Next.js standalone 镜像
+├── docker-compose.yml        # PostgreSQL + Redis 本地依赖
+├── docker-compose.app.yml    # 后端 + 前端应用容器
+└── .github/workflows/ci.yml  # 后端测试、前端构建、Docker 镜像构建
 ```
 
 ## 快速开始
@@ -201,7 +207,8 @@ npm run dev
 | --- | --- | --- |
 | `DASHSCOPE_API_KEY` | 千问对话模型、MCP 联网搜索 | 必需 |
 | `POSTGRES_*` | 业务表、Checkpointer、Store | 必需 |
-| `JWT_SECRET_KEY` | 登录令牌签名 | 必需（请生成 32 位以上随机值） |
+| `REDIS_*` / `CACHE_BACKEND` | 会话锁、直查状态、卡片和签名缓存、城市缓存 | 多进程部署必需；默认 `redis`，离线测试可用 `memory` |
+| `JWT_SECRET_KEY` | 登录令牌签名 | 必需（请生成 32 位以上随机值）；生产环境不达标会拒绝启动 |
 | `AMAP_API_KEY` | 天气、地图、路线 | 视觉与天气功能必需 |
 | `QQ_MAP_KEY`（前端） | 行程地图展示 | 地图功能必需 |
 | `VARIFLIGHT_API_KEY` | 航班查询 | 航班功能需要 |
@@ -209,12 +216,32 @@ npm run dev
 | `TAVILY_API_KEY` | 联网搜索 | 搜索功能需要 |
 | `LANGSMITH_*` | 链路追踪 | 可选 |
 | `DEEP_SEEK_API_KEY` | DeepSeek 长回复摘要压缩 | 可选（未配置时摘要退回截断预览） |
+| `CORS_ORIGINS` | 允许访问的前端来源，逗号分隔 | 必需；默认本机 3000 端口 |
+| `METRICS_TOKEN` | `/metrics` 访问令牌 | 生产环境建议必需 |
+| `PUBLIC_BASE_URL` | 地图封面图对外访问地址 | 地图功能需要；本地填 `http://127.0.0.1:8000` |
 
-生成 JWT 密钥：
+生成 JWT 密钥（生产环境另需为 `METRICS_TOKEN` 生成一个随机值）：
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
+
+### Docker 部署
+
+快捷启动只起基础设施；应用容器化用下面的方式（需要先准备 `backend/.env`）：
+
+```bash
+cp backend/.env.example backend/.env
+# 编辑 backend/.env：填 DASHSCOPE_API_KEY 等；生产环境设置 APP_ENV=production、JWT_SECRET_KEY、CORS_ORIGINS、METRICS_TOKEN
+export NEXT_PUBLIC_QQ_MAP_KEY=你的腾讯地图 key   # 也可以写在根目录 .env，供 compose 构建前端时读取
+docker compose -f docker-compose.yml -f docker-compose.app.yml up -d --build
+```
+
+- 后端：<http://127.0.0.1:8000>，容器内先执行 `scripts/init_db.py` 再启动 Uvicorn；
+- 前端：<http://127.0.0.1:3000>；
+- 默认 CORS 只允许本机 3000，外部域名需在 `CORS_ORIGINS` 里补；
+- Docker 中的 `backend` 使用 Redis 服务，`CACHE_BACKEND=redis` 会在 compose 覆盖；
+- CI 在 `.github/workflows/ci.yml`：后端离线测试、前端生产构建、两个 Docker 镜像构建。
 
 ## 本地验证
 
@@ -245,4 +272,7 @@ uv run pytest evaluation -q
 - 项目中的密钥只放在本地 `.env` / `.env.local`，仓库内仅保留 `.env.example`。
 - 交通、酒店和实时数据的可用性取决于第三方服务；未配置对应 key 时，相关链路会降级并给出明确提示。
 - 刷新页面或切换会话时，历史消息、卡片已提交状态和行程清单从数据库恢复。
-- 会话串行锁、卡片候选缓存、直查待补槽位和行程质检的 task 引用都在进程内存中；服务按单进程设计，水平扩容前需要把这些状态迁移到 Redis/数据库或使用集中式任务队列。
+- 默认 `CACHE_BACKEND=redis` 时，会话锁、直查待补槽位、卡片候选和签名缓存通过 Redis 跨进程共享；Redis 不可用时自动降级为进程内实现并打警告，生产多 worker 必须保证 Redis 可用。
+- SSE 连接、`_TURN_TASKS` 和在线质检后台任务仍属于单进程执行；多副本部署建议按会话做粘性路由，或把后台任务迁移到集中队列。
+- 生产环境 `APP_ENV=production` 会检查 JWT 密钥、禁止 `CORS_ORIGINS=*`；未配置 `METRICS_TOKEN` 时 `/metrics` 返回 403；所有响应带基础安全头（HSTS 只在生产环境发送）。
+- 已对登录/注册、发消息和卡片提交加固定窗口限流；其他管理接口没有全局限流。前端把 JWT 存在 localStorage；对话正文目前是安全转义 + 换行展示，没有接入完整 Markdown 渲染。

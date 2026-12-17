@@ -33,7 +33,7 @@ _QUERY_TOOL: Optional[BaseTool] = None
 
 # 最近一次发给前端的候选：提交时就拿它来核对（前端显示的就是这一份）
 # 按 cache_key 分开存（交通步传的是会话 id），几个会话同时用也不会互相覆盖
-_PAYLOAD_CACHE: PayloadCache[FlightMultiSegmentPayload] = PayloadCache("flight")
+_PAYLOAD_CACHE: PayloadCache[FlightMultiSegmentPayload] = PayloadCache("flight", model_cls=FlightMultiSegmentPayload)
 
 # 查航班时刻的工具名
 _FLIGHT_QUERY_TOOL_NAME = "searchflightsbydeparr"
@@ -47,9 +47,9 @@ _PRICE_TOOL_RESOLVED = False
 
 
 # 取缓存的卡片，提交核对用
-def get_cached_payload(cache_key: Optional[str] = None) -> Optional[FlightMultiSegmentPayload]:
+async def get_cached_payload(cache_key: Optional[str] = None) -> Optional[FlightMultiSegmentPayload]:
     """取这个会话最近一次发给前端的候选（提交时核对用），没有就返回 None"""
-    return _PAYLOAD_CACHE.get(cache_key)
+    return await _PAYLOAD_CACHE.get(cache_key)
 
 
 async def _resolve_query_tool() -> Optional[BaseTool]:
@@ -266,7 +266,7 @@ async def build_flight_multi_segment_payload(
                           date=(leg.travel_date or "").strip(), flight_list=[])
             for i, leg in enumerate(parsed, 1)
         ])
-        _PAYLOAD_CACHE.store(empty, cache_key)
+        await _PAYLOAD_CACHE.store(empty, cache_key)
         return empty
     price_tool = await _resolve_price_tool()
     segments = await asyncio.gather(*[
@@ -274,16 +274,16 @@ async def build_flight_multi_segment_payload(
         for index, leg in enumerate(parsed, 1)
     ])
     payload = FlightMultiSegmentPayload(segments=list(segments))
-    _PAYLOAD_CACHE.store(payload, cache_key)
+    await _PAYLOAD_CACHE.store(payload, cache_key)
     return payload
 
 
 # ==================== 提交：只检查选的是不是候选里的（不检查时间） ====================
-def validate_flight_submission(
+async def validate_flight_submission(
     payload: FlightSubmitPayload, cache_key: Optional[str] = None
 ) -> FlightSubmitResult:
     """核对提交的 segment_id 在不在、option_id 是不是这一段的候选；不比较任何时间"""
-    cached = get_cached_payload(cache_key)
+    cached = await get_cached_payload(cache_key)
     if cached is None:
         return FlightSubmitResult(
             ok=False, code="NO_PAYLOAD",

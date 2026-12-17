@@ -18,6 +18,8 @@ from app.models.message import Message
 from app.schemas.message import MessageSendRequest
 from app.api.dependencies import get_current_user
 from app.services.chat_contract_service import run_chat_turn
+from app.config import settings
+from app.core.rate_limit import enforce_rate_limit
 from app.services.conversation_service import get_owned_conversation
 
 router = APIRouter(prefix="/messages", tags=["消息"])
@@ -44,6 +46,7 @@ async def send_message(
         db: AsyncSession = Depends(get_db),
 ):
     """发消息：JWT 放在标准的 Authorization 头里（前端用 fetch，不是原生 EventSource），返回 SSE 流"""
+    await enforce_rate_limit(f"message:{user.id}", settings.message_rate_limit_per_minute)
     conv = await get_owned_conversation(db, req.conversation_id, user.id)
     if not conv:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="会话不存在")

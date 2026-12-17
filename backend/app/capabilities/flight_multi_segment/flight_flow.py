@@ -128,7 +128,7 @@ def build_lead_text(payload: Optional[FlightMultiSegmentPayload]) -> str:
 
 
 # 同一个会话、同一批段，后面几轮直接用查过的结果，不再重复查航班
-_SIG_CACHE: SignatureCache[FlightMultiSegmentPayload] = SignatureCache("flight")
+_SIG_CACHE: SignatureCache[FlightMultiSegmentPayload] = SignatureCache("flight", model_cls=FlightMultiSegmentPayload)
 
 
 def _any_has_options(payload: FlightMultiSegmentPayload) -> bool:
@@ -191,7 +191,7 @@ async def apply_flight_selection(
     conversation_id: str, payload: FlightSubmitPayload
 ) -> FlightSubmitResult:
     """前端提交卡片：检查提交的内容，记下每段选了哪一班，进入住宿步（不检查航班时间）"""
-    result = validate_flight_submission(payload, cache_key=conversation_id)
+    result = await validate_flight_submission(payload, cache_key=conversation_id)
     if not result.ok:
         return result
     agent, config, state = await get_agent_and_state(conversation_id)
@@ -199,7 +199,7 @@ async def apply_flight_selection(
     if done:
         return done
     legs = _legs_with_dates(state)
-    entries = chosen_entries(legs, get_cached_payload(conversation_id), payload,
+    entries = chosen_entries(legs, await get_cached_payload(conversation_id), payload,
                              lambda seg: seg.flight_list, _fmt_option, _LEG_UNAVAILABLE)
     ledger = fill_ledger(legs, entries)
     if not legs or len(ledger.selections) != len(legs):
