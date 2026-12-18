@@ -32,6 +32,8 @@ jobs:
         run: uv sync --frozen
       - name: Compile Python
         run: uv run python -m compileall -q app tests
+      - name: Run unit tests
+        run: uv run pytest -q
       - name: Run offline scripted replay
         env:
           DASHSCOPE_API_KEY: dummy
