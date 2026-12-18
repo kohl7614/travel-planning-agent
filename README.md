@@ -1,5 +1,7 @@
 # 知行 · AI 智能旅行规划助手
 
+[![CI](https://github.com/kohl7614/zhixing-travel-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/kohl7614/zhixing-travel-assistant/actions/workflows/ci.yml)
+
 一个面向真实出行场景的智能旅行规划系统。用户可以用自然语言或表单描述需求，系统会通过规则路由与 LangGraph 状态机完成需求澄清、目的地推荐、交通与住宿选择、餐饮偏好记录、逐日行程和预算汇总，并在对话中以流式输出和可交互卡片呈现结果。
 
 项目分为两个独立服务：`backend/` 是 FastAPI + LangGraph 的 Agent 服务，`frontend/` 是 React 19 + Next.js 16 的 Web 客户端。
@@ -13,7 +15,7 @@
 - **流式交互**：SSE 推送 token、阶段状态、卡片、行程清单和错误；非规划类对话边生成边发送，规划类回复在完整生成并校验后分段发送。
 - **行程与预算**：逐日行程结构硬校验、缺项补齐、路线检查、预算明细；支持在线质检告警与行程清单落库（质检只记录日志/告警，不拦截回复）。
 - **长期记忆**：用户旅行风格、饮食禁忌、住宿和餐饮偏好等写入 LangGraph Store，跨会话复用。
-- **工程化能力**：JWT 鉴权、统一响应/异常、结构化日志、Prometheus 指标、Redis 分布式会话锁、离线回放测试、路由评测与行程质量评测；登录/注册、发消息和卡片提交有固定窗口限流；GitHub Actions 运行离线测试、前端构建和 Docker 镜像构建。
+- **工程化能力**：JWT 鉴权、统一响应/异常、结构化日志、Prometheus 指标、Redis 分布式会话锁、离线回放测试、路由评测与行程质量评测；登录/注册、发消息和卡片提交有固定窗口限流；GitHub Actions 运行后端单元测试、离线回放、前端构建和 Docker 镜像构建。
 
 ## 技术栈
 
@@ -142,7 +144,7 @@ zhixing-travel-assistant/
 │   └── Dockerfile            # Next.js standalone 镜像
 ├── docker-compose.yml        # PostgreSQL + Redis 本地依赖
 ├── docker-compose.app.yml    # 后端 + 前端应用容器
-└── .github/workflows/ci.yml  # 后端测试、前端构建、Docker 镜像构建
+└── .github/workflows/ci.yml  # 后端单元测试 + 离线回放、前端构建、Docker 镜像构建
 ```
 
 ## 快速开始
@@ -241,9 +243,16 @@ docker compose -f docker-compose.yml -f docker-compose.app.yml up -d --build
 - 前端：<http://127.0.0.1:3000>；
 - 默认 CORS 只允许本机 3000，外部域名需在 `CORS_ORIGINS` 里补；
 - Docker 中的 `backend` 使用 Redis 服务，`CACHE_BACKEND=redis` 会在 compose 覆盖；
-- CI 在 `.github/workflows/ci.yml`：后端离线测试、前端生产构建、两个 Docker 镜像构建。
+- CI 在 `.github/workflows/ci.yml`：后端单元测试（pytest）、离线脚本回放、前端生产构建、两个 Docker 镜像构建。
 
 ## 本地验证
+
+### 单元测试
+
+```bash
+cd backend
+uv run pytest -q
+```
 
 ### 离线回放
 
