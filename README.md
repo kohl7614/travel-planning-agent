@@ -1,6 +1,7 @@
 # 知行 · AI 智能旅行规划助手
 
 [![CI](https://github.com/kohl7614/zhixing-travel-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/kohl7614/zhixing-travel-assistant/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 一个面向真实出行场景的智能旅行规划系统。用户可以用自然语言或表单描述需求，系统会通过规则路由与 LangGraph 状态机完成需求澄清、目的地推荐、交通与住宿选择、餐饮偏好记录、逐日行程和预算汇总，并在对话中以流式输出和可交互卡片呈现结果。
 
@@ -285,3 +286,7 @@ uv run pytest evaluation -q
 - SSE 连接、`_TURN_TASKS` 和在线质检后台任务仍属于单进程执行；多副本部署建议按会话做粘性路由，或把后台任务迁移到集中队列。
 - 生产环境 `APP_ENV=production` 会检查 JWT 密钥、禁止 `CORS_ORIGINS=*`；未配置 `METRICS_TOKEN` 时 `/metrics` 返回 403；所有响应带基础安全头（HSTS 只在生产环境发送）。
 - 已对登录/注册、发消息和卡片提交加固定窗口限流；其他管理接口没有全局限流。前端把 JWT 存在 localStorage；对话正文目前是安全转义 + 换行展示，没有接入完整 Markdown 渲染。
+
+## License
+
+MIT License. 见 [LICENSE](LICENSE)。
