@@ -156,6 +156,9 @@ class HotelMultiSegmentSubmitResult(BaseModel):
     # 提交以后状态机实际走到了哪一步（food_planning / itinerary_generation）：
     # 接口按它挑接下来那句提示语（住宿已确认，正在生成行程报告），免得说的和界面对不上
     next_step: str = Field(default="", description="落库后状态机推进到的下一步骤")
+    already_applied: bool = Field(
+        default=False, description="状态机已经过了住宿步，这次是重复提交；接口只回执，不再续跑"
+    )
 
 
 __all__ = [

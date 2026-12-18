@@ -112,3 +112,6 @@ class DrivingSubmitResult(BaseModel):
     texts: list[str] = Field(
         default_factory=list, description="已确认各段的展示文本，按行程段顺序排列"
     )
+    already_applied: bool = Field(
+        default=False, description="状态机已经过了交通步，这次是重复提交；接口只回执，不再续跑"
+    )

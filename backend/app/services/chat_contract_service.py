@@ -6,7 +6,7 @@ import asyncio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.session_lock import conversation_lock
+from app.core.session_lock import ConversationLockTimeout, conversation_lock
 from app.core.events import (
     make_event, ROLE_SKILLS, ROLE_DONE, ROLE_ERROR, ROLE_ITINERARY,
     ROLE_ASSISTANT,
@@ -21,6 +21,7 @@ from app.services.itinerary_plan_service import generate_plan, latest_plan_id
 from app.services.chat_compress_service import compress_content, COMPRESS_THRESHOLD
 from app.services.conversation_service import get_owned_conversation
 from app.models.message import Message
+from app.models.base import async_session_maker
 from app.utils.logger import app_logger
 def _hit_auto_confirm(content: str) -> bool:
     """表单里有没有勾“全程交给 AI 自动确认”"""
@@ -122,15 +123,19 @@ async def _run_in_order(conversation_id: str, start, stream: EventStream) -> Non
     try:
         async with conversation_lock(conversation_id):
             await start()
+    except ConversationLockTimeout:
+        stream.push(make_event(ROLE_ERROR, "当前会话正在处理中，请稍后再试"))
+        stream.push(make_event(ROLE_DONE, "finish", code=409))
+        stream.close()
     except Exception as exc:
         app_logger.exception("对话任务在拿到锁或启动前失败")
-        stream.push(make_event(ROLE_ERROR, str(exc)))
+        stream.push(make_event(ROLE_ERROR, "对话服务暂时不可用，请稍后重试"))
         stream.push(make_event(ROLE_DONE, "finish", code=500))
         stream.close()
 
 
 async def run_chat_turn(
-        db: AsyncSession, user_id: str, conversation_id: str, content: str,
+        user_id: str, conversation_id: str, content: str,
         force_planning: bool = False, persist_user: bool = True,
         resume_stage: str | None = None, form: dict | None = None,
 ) -> EventStream:
@@ -145,12 +150,13 @@ async def run_chat_turn(
     # 放到后台任务里跑，这样可以边跑边往前端推。
     # 任务对象自己要存一份：被回收的话这一轮就断了，前端永远等不到 done
     task = asyncio.create_task(_run_in_order(conversation_id, lambda: _produce(
-        db, user_id, conversation_id, content, stream,
+        user_id, conversation_id, content, stream,
         force_planning=force_planning, persist_user=persist_user,
         resume_stage=resume_stage, form=form,
     ), stream))
     _TURN_TASKS.add(task)
     task.add_done_callback(_TURN_TASKS.discard)
+    stream.attach_task(task)
     return stream
 
 # 卡片提交以后接着跑的那一轮，开头先说的那句话，按状态机现在在哪一步来挑
@@ -162,6 +168,26 @@ _RESUME_PENDING_TEXT = {
 }
 
 async def _produce(
+        user_id: str, conversation_id: str, content: str, stream: EventStream,
+        force_planning: bool = False, persist_user: bool = True,
+        resume_stage: str | None = None, form: dict | None = None,
+) -> None:
+    """后台回合的入口：自己开数据库 Session，不复用请求级依赖的生命周期。"""
+    try:
+        async with async_session_maker() as db:
+            await _produce_turn(
+                db, user_id, conversation_id, content, stream,
+                force_planning=force_planning, persist_user=persist_user,
+                resume_stage=resume_stage, form=form,
+            )
+    except Exception:
+        app_logger.exception("对话任务启动后台 Session 失败")
+        stream.push(make_event(ROLE_ERROR, "对话服务暂时不可用，请稍后重试"))
+        stream.push(make_event(ROLE_DONE, "finish", code=500))
+        stream.close()
+
+
+async def _produce_turn(
         # 参数 db、user_id、conversation_id、content、stream
         db: AsyncSession, user_id: str, conversation_id: str, content: str, stream: EventStream,
         force_planning: bool = False, persist_user: bool = True,
@@ -323,7 +349,7 @@ async def _produce(
         await db.commit()
     except Exception as e:
         app_logger.exception("对话服务异常")
-        stream.push(make_event(ROLE_ERROR, str(e)))
+        stream.push(make_event(ROLE_ERROR, "对话处理失败，请稍后重试"))
         stream.push(make_event(ROLE_DONE, "finish", code=500))
     finally:
         stream.close()

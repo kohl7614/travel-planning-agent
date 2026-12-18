@@ -20,9 +20,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user
-from app.api.v1.messages import _SSE_HEADERS, _sse
+from app.api.v1.messages import _SSE_HEADERS, _sse, _sse_from_stream
 from app.core.events import ROLE_ASSISTANT, ROLE_DONE, ROLE_ERROR, make_event
-from app.models.base import get_db
+from app.core.session_lock import ConversationLockTimeout
+from app.models.base import async_session_maker, get_db
 from app.models.user import User
 from app.services.chat_contract_service import (
     conversation_lock,
@@ -148,27 +149,39 @@ async def submit_train_multi_segment(
 
     async def event_generator():
         # 1. 检查提交的内容，记下选了什么，状态机往前走
-        async with conversation_lock(req.conversation_id):
-            result = await apply_train_selection(req.conversation_id, req.payload)
+        try:
+            async with conversation_lock(req.conversation_id):
+                result = await apply_train_selection(req.conversation_id, req.payload)
+        except ConversationLockTimeout:
+            yield _sse(make_event(ROLE_ERROR, "当前会话正在处理中，请稍后再试"))
+            yield _sse(make_event(ROLE_DONE, "finish", code=409))
+            return
         if not result.ok:
             # 提交的内容不对：在流里说一声（前端显示成一条回复，卡片还开着，用户可以重选）
             yield _sse(make_event(ROLE_ERROR, result.msg))
             yield _sse(make_event(ROLE_DONE, "finish", code=400))
             return
+        if getattr(result, "already_applied", False):
+            yield _sse(make_event(ROLE_ASSISTANT, result.msg))
+            yield _sse(make_event(ROLE_DONE, "finish", code=200))
+            return
         # 2. 记下卡片已经提交了（切走再回来还是已提交的样子）
-        await mark_skill_ui_submitted(db, conv.id, TRAIN_MULTI_SEGMENT_SKILL, req.payload)
+        async with async_session_maker() as session:
+            await mark_skill_ui_submitted(
+                session, req.conversation_id, TRAIN_MULTI_SEGMENT_SKILL, req.payload
+            )
         app_logger.info(f"🚄 卡片提交成功，SSE 续跑后续步骤：已确认 {len(result.texts)} 段")
         # 3. 先在对话里把用户选的车次列出来，用户能看到自己选了什么
         yield _sse(make_event(ROLE_ASSISTANT, _confirmed_content("车次（按行程段顺序）", result.texts)))
         # 4. 接着跑下一步：拼一句"用户消息"，加上下面三个参数，走和普通发消息一样的流程
         stream = await run_chat_turn(
-            db, str(user.id), req.conversation_id, _resume_content(result),
+            str(user.id), req.conversation_id, _resume_content(result),
             force_planning=True,
             persist_user=False,
             resume_stage="accommodation_planning",
         )
-        async for event in stream:
-            yield _sse(event)
+        async for chunk in _sse_from_stream(stream):
+            yield chunk
 
     return StreamingResponse(
         event_generator(), media_type="text/event-stream", headers=_SSE_HEADERS
@@ -189,28 +202,40 @@ async def submit_hotel_multi_segment(
     await enforce_rate_limit(f"card:{user.id}", settings.card_submit_rate_limit_per_minute)
 
     async def event_generator():
-        async with conversation_lock(req.conversation_id):
-            result = await apply_hotel_selection(req.conversation_id, req.payload)
+        try:
+            async with conversation_lock(req.conversation_id):
+                result = await apply_hotel_selection(req.conversation_id, req.payload)
+        except ConversationLockTimeout:
+            yield _sse(make_event(ROLE_ERROR, "当前会话正在处理中，请稍后再试"))
+            yield _sse(make_event(ROLE_DONE, "finish", code=409))
+            return
         if not result.ok:
             # 提交的内容不对：在流里说一声（前端显示成一条回复，卡片还开着，用户可以重选）
             yield _sse(make_event(ROLE_ERROR, result.msg))
             yield _sse(make_event(ROLE_DONE, "finish", code=400))
             return
+        if getattr(result, "already_applied", False):
+            yield _sse(make_event(ROLE_ASSISTANT, result.msg))
+            yield _sse(make_event(ROLE_DONE, "finish", code=200))
+            return
         # 把"已提交、选了什么"记到卡片所在的消息里，切走再回来卡片还是已提交的样子
-        await mark_skill_ui_submitted(db, conv.id, HOTEL_MULTI_SEGMENT_SKILL, req.payload)
+        async with async_session_maker() as session:
+            await mark_skill_ui_submitted(
+                session, req.conversation_id, HOTEL_MULTI_SEGMENT_SKILL, req.payload
+            )
         # 记一条
         app_logger.info(f"🏨 住宿卡片提交成功，SSE 续跑后续步骤：已确认 {len(result.texts)} 站")
         # 先在对话里把用户选的住宿列出来（门店或品牌，按站的顺序），再接着跑下一步
         yield _sse(make_event(ROLE_ASSISTANT, _confirmed_content("住宿（按行程站顺序）", result.texts)))
         stream = await run_chat_turn(
-            db, str(user.id), req.conversation_id, _hotel_resume_content(result),
+            str(user.id), req.conversation_id, _hotel_resume_content(result),
             force_planning=True,
             persist_user=False,
             # 开头那句话按状态机实际走到的那一步来写（住宿已确认，正在生成行程报告）
             resume_stage=result.next_step or None,
         )
-        async for event in stream:
-            yield _sse(event)
+        async for chunk in _sse_from_stream(stream):
+            yield chunk
 
     return StreamingResponse(
         event_generator(), media_type="text/event-stream", headers=_SSE_HEADERS
@@ -231,27 +256,39 @@ async def submit_flight_multi_segment(
     await enforce_rate_limit(f"card:{user.id}", settings.card_submit_rate_limit_per_minute)
 
     async def event_generator():
-        async with conversation_lock(req.conversation_id):
-            result = await apply_flight_selection(req.conversation_id, req.payload)
+        try:
+            async with conversation_lock(req.conversation_id):
+                result = await apply_flight_selection(req.conversation_id, req.payload)
+        except ConversationLockTimeout:
+            yield _sse(make_event(ROLE_ERROR, "当前会话正在处理中，请稍后再试"))
+            yield _sse(make_event(ROLE_DONE, "finish", code=409))
+            return
         if not result.ok:
             # 提交的内容不对：在流里说一声（前端显示成一条回复，卡片还开着，用户可以重选）
             yield _sse(make_event(ROLE_ERROR, result.msg))
             yield _sse(make_event(ROLE_DONE, "finish", code=400))
             return
+        if getattr(result, "already_applied", False):
+            yield _sse(make_event(ROLE_ASSISTANT, result.msg))
+            yield _sse(make_event(ROLE_DONE, "finish", code=200))
+            return
         # 把"已提交、选了什么"记到卡片所在的消息里，切走再回来卡片还是已提交的样子
-        await mark_skill_ui_submitted(db, conv.id, FLIGHT_MULTI_SEGMENT_SKILL, req.payload)
+        async with async_session_maker() as session:
+            await mark_skill_ui_submitted(
+                session, req.conversation_id, FLIGHT_MULTI_SEGMENT_SKILL, req.payload
+            )
         # 记一条
         app_logger.info(f"✈️ 航班卡片提交成功，SSE 续跑后续步骤：已确认 {len(result.texts)} 段")
         # 先在对话里把用户选的航班列出来（按段的顺序），再接着跑下一步
         yield _sse(make_event(ROLE_ASSISTANT, _confirmed_content("航班（按行程段顺序）", result.texts)))
         stream = await run_chat_turn(
-            db, str(user.id), req.conversation_id, _flight_resume_content(result),
+            str(user.id), req.conversation_id, _flight_resume_content(result),
             force_planning=True,
             persist_user=False,
             resume_stage="accommodation_planning",
         )
-        async for event in stream:
-            yield _sse(event)
+        async for chunk in _sse_from_stream(stream):
+            yield chunk
 
     return StreamingResponse(
         event_generator(), media_type="text/event-stream", headers=_SSE_HEADERS
@@ -272,27 +309,39 @@ async def submit_driving_multi_segment(
     await enforce_rate_limit(f"card:{user.id}", settings.card_submit_rate_limit_per_minute)
 
     async def event_generator():
-        async with conversation_lock(req.conversation_id):
-            result = await apply_driving_selection(req.conversation_id, req.payload)
+        try:
+            async with conversation_lock(req.conversation_id):
+                result = await apply_driving_selection(req.conversation_id, req.payload)
+        except ConversationLockTimeout:
+            yield _sse(make_event(ROLE_ERROR, "当前会话正在处理中，请稍后再试"))
+            yield _sse(make_event(ROLE_DONE, "finish", code=409))
+            return
         if not result.ok:
             # 提交的内容不对：在流里说一声（前端显示成一条回复，卡片还开着，用户可以重试）
             yield _sse(make_event(ROLE_ERROR, result.msg))
             yield _sse(make_event(ROLE_DONE, "finish", code=400))
             return
+        if getattr(result, "already_applied", False):
+            yield _sse(make_event(ROLE_ASSISTANT, result.msg))
+            yield _sse(make_event(ROLE_DONE, "finish", code=200))
+            return
         # 把"已提交、选了什么"记到卡片所在的消息里，切走再回来卡片还是已提交的样子
-        await mark_skill_ui_submitted(db, conv.id, DRIVING_MULTI_SEGMENT_SKILL, req.payload)
+        async with async_session_maker() as session:
+            await mark_skill_ui_submitted(
+                session, req.conversation_id, DRIVING_MULTI_SEGMENT_SKILL, req.payload
+            )
         # 记一条
         app_logger.info(f"🚗 自驾卡片提交成功，SSE 续跑后续步骤：已确认 {len(result.texts)} 段")
         # 先在对话里把用户确认的自驾路线列出来（按段的顺序），再接着跑下一步
         yield _sse(make_event(ROLE_ASSISTANT, _confirmed_content("自驾路线（按行程段顺序）", result.texts)))
         stream = await run_chat_turn(
-            db, str(user.id), req.conversation_id, _driving_resume_content(result),
+            str(user.id), req.conversation_id, _driving_resume_content(result),
             force_planning=True,
             persist_user=False,
             resume_stage="accommodation_planning",
         )
-        async for event in stream:
-            yield _sse(event)
+        async for chunk in _sse_from_stream(stream):
+            yield chunk
 
     return StreamingResponse(
         event_generator(), media_type="text/event-stream", headers=_SSE_HEADERS

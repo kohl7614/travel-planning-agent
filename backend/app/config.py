@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     redis_password: str = Field(default="", alias="REDIS_PASSWORD")
     cache_backend: str = Field(default="redis", alias="CACHE_BACKEND")
     conversation_lock_ttl_seconds: int = Field(default=1800, alias="CONVERSATION_LOCK_TTL_SECONDS")
+    conversation_lock_wait_seconds: int = Field(
+        default=30, alias="CONVERSATION_LOCK_WAIT_SECONDS"
+    )
     rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
     message_rate_limit_per_minute: int = Field(default=30, alias="MESSAGE_RATE_LIMIT_PER_MINUTE")
     card_submit_rate_limit_per_minute: int = Field(default=60, alias="CARD_SUBMIT_RATE_LIMIT_PER_MINUTE")

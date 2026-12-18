@@ -441,6 +441,11 @@ CHECKS = {
         ("代码查的天气补上了", lambda r: "数据来源：高德天气" in r["pushed_text"]),
         ("结尾的确认问句还在最后", lambda r: r["pushed_text"].rstrip().endswith("请问是否确认选择上海？")),
     ],
+    "submit_train": [
+        ("首次提交 not already_applied", lambda r: r["first"].get("already_applied") is False),
+        ("重复提交被识别", lambda r: r["again"].get("already_applied") is True),
+        ("重复提交保留原选择", lambda r: r["again"].get("texts") == r["first"].get("texts")),
+    ],
 }
 
 

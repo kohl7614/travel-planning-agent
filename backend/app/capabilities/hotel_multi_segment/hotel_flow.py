@@ -272,6 +272,7 @@ async def apply_hotel_selection(
                 accepted=list(payload.segments),
                 texts=list(state.get("selected_hotels") or []),
                 next_step=step,
+                already_applied=True,
             )
         return HotelMultiSegmentSubmitResult(
             ok=False, code="STEP_MISMATCH",

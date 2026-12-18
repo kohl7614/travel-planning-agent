@@ -15,6 +15,16 @@ class EventStream:
     def __init__(self) -> None:
         """一轮对话一条队列，不设上限"""
         self._queue: asyncio.Queue = asyncio.Queue()
+        self._task: asyncio.Task | None = None
+
+    def attach_task(self, task: asyncio.Task) -> None:
+        """记录生产这条流的后台任务，客户端断开时可以取消它。"""
+        self._task = task
+
+    def cancel(self) -> None:
+        """SSE 消费端提前结束时取消后台生成。重复调用/任务已结束都安全。"""
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
 
     def push(self, event: AgentEvent) -> None:
         """放一条事件进去。用的是 put_nowait（同步的），在流式回调这种同步代码里也能直接调"""

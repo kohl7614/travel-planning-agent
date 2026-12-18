@@ -11,6 +11,11 @@ from app.utils.logger import app_logger
 
 _LOCAL_LOCKS: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
+
+class ConversationLockTimeout(RuntimeError):
+    """同一会话的处理排队超过等待上限。"""
+
+
 _RELEASE_SCRIPT = """
 if redis.call('get', KEYS[1]) == ARGV[1] then
     return redis.call('del', KEYS[1])
@@ -37,28 +42,44 @@ def _local_lock(conversation_id: str) -> asyncio.Lock:
 class _RedisConversationLock:
     """SET NX PX + token + Lua release; a renewal task keeps long turns alive."""
 
-    def __init__(self, conversation_id: str) -> None:
+    def __init__(self, conversation_id: str, wait_seconds: float | None = None) -> None:
         self.conversation_id = conversation_id
         self.key = f"zhixing:lock:conversation:{conversation_id}"
         self.token = uuid.uuid4().hex
         self.ttl_ms = max(30, settings.conversation_lock_ttl_seconds) * 1000
+        self.wait_seconds = (
+            wait_seconds if wait_seconds is not None
+            else max(0.0, float(settings.conversation_lock_wait_seconds))
+        )
         self._redis = None
         self._renew_task: asyncio.Task | None = None
         self._fallback: asyncio.Lock | None = None
 
+    async def _acquire_local(self) -> None:
+        lock = _local_lock(self.conversation_id)
+        try:
+            await asyncio.wait_for(lock.acquire(), timeout=self.wait_seconds)
+        except TimeoutError as exc:
+            raise ConversationLockTimeout("当前会话正在处理中，请稍后再试") from exc
+        self._fallback = lock
+
     async def __aenter__(self):
         redis = get_async_redis()
         if redis is None:
-            self._fallback = _local_lock(self.conversation_id)
-            await self._fallback.acquire()
+            await self._acquire_local()
             return self
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.wait_seconds
         try:
             while not await redis.set(self.key, self.token, nx=True, px=self.ttl_ms):
+                if loop.time() >= deadline:
+                    raise ConversationLockTimeout("当前会话正在处理中，请稍后再试")
                 await asyncio.sleep(0.2)
+        except ConversationLockTimeout:
+            raise
         except Exception as exc:
             mark_redis_unavailable(exc)
-            self._fallback = _local_lock(self.conversation_id)
-            await self._fallback.acquire()
+            await self._acquire_local()
             return self
         self._redis = redis
         self._renew_task = asyncio.create_task(self._renew())
@@ -96,6 +117,8 @@ class _RedisConversationLock:
             app_logger.warning("释放会话锁失败（将由 TTL 过期回收）：{}", exc)
 
 
-def conversation_lock(conversation_id: str) -> _RedisConversationLock:
+def conversation_lock(
+        conversation_id: str, wait_seconds: float | None = None
+) -> _RedisConversationLock:
     """Async context manager used as `async with conversation_lock(id): ...`."""
-    return _RedisConversationLock(conversation_id)
+    return _RedisConversationLock(conversation_id, wait_seconds=wait_seconds)

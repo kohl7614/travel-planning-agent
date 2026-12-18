@@ -39,6 +39,16 @@ def _sse(event: dict) -> str:
     # 一帧 SSE = "data: " + JSON + 两个换行；少一个换行，前端会一直等
     return f"data: {json.dumps(frame, ensure_ascii=False)}\n\n"
 
+
+async def _sse_from_stream(stream):
+    """消费一轮事件流；客户端断开/提前结束就取消后台生成。"""
+    try:
+        async for event in stream:
+            yield _sse(event)
+    finally:
+        stream.cancel()
+
+
 @router.post("")
 async def send_message(
         req: MessageSendRequest,
@@ -53,11 +63,11 @@ async def send_message(
 
     async def event_generator():
         # run_chat_turn 马上返回事件流（活在后台跑），这里马上就能开始读
-        stream = await run_chat_turn(db, str(user.id), req.conversation_id, req.content,
+        stream = await run_chat_turn(str(user.id), req.conversation_id, req.content,
                                      form=req.form.model_dump() if req.form else None)
-        async for event in stream:
+        async for chunk in _sse_from_stream(stream):
             # 每 yield 一帧，StreamingResponse 就马上写给浏览器
-            yield _sse(event)
+            yield chunk
 
     return StreamingResponse(
         event_generator(), media_type="text/event-stream", headers=_SSE_HEADERS

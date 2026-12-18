@@ -116,7 +116,8 @@ def step_guard(state: dict, result_cls: Any, payload: Any, noun: str) -> Optiona
     if step in AFTER_TRANSPORT:
         return result_cls(ok=True, code="OK", msg=f"该批{noun}已确认，无需重复提交",
                           accepted=list(payload.segments),
-                          texts=list(state.get("selected_transport_legs") or []))
+                          texts=list(state.get("selected_transport_legs") or []),
+                          already_applied=True)
     return result_cls(ok=False, code="STEP_MISMATCH",
                       # 提示语
                       msg=f"当前流程步骤为 {step or '未知'}，不在交通确认阶段，无法提交{noun}")
