@@ -1,6 +1,6 @@
-# 知行 · AI 智能旅行规划助手
+# Travel Planning Agent · AI 智能旅行规划助手
 
-[![CI](https://github.com/kohl7614/zhixing-travel-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/kohl7614/zhixing-travel-assistant/actions/workflows/ci.yml)
+[![CI](https://github.com/kohl7614/travel-planning-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/kohl7614/travel-planning-agent/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 一个面向真实出行场景的智能旅行规划系统。用户可以用自然语言或表单描述需求，系统会通过规则路由与 LangGraph 状态机完成需求澄清、目的地推荐、交通与住宿选择、餐饮偏好记录、逐日行程和预算汇总，并在对话中以流式输出和可交互卡片呈现结果。
@@ -118,7 +118,7 @@ flowchart LR
 ## 目录结构
 
 ```
-zhixing-travel-assistant/
+travel-planning-agent/
 ├── backend/
 │   ├── app/
 │   │   ├── api/v1/           # 用户、会话、消息(SSE)、城市、卡片提交、行程清单、地图
@@ -151,8 +151,8 @@ zhixing-travel-assistant/
 ## 快速开始
 
 ```bash
-git clone https://github.com/kohl7614/zhixing-travel-assistant.git
-cd zhixing-travel-assistant
+git clone https://github.com/kohl7614/travel-planning-agent.git
+cd travel-planning-agent
 ```
 
 ### 前置条件
